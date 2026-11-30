@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub→Netlify公開ガイド</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた実務ガイド。結論→図→手順。初心者が迷わない言葉で。
+   IDEA: デプロイの「パイプライン」— 手元のフォルダからURLまで一本の線で流れる。
+   PICTURE: PC → GitHub → Netlify → 公開URL の4駅の路線図。各駅に担当ステップ番号。
+   COLOUR and TYPE: 白地+インク #0b0b10、シグナルグリーン #00a862 の帯、ミスト #eafaf2。夜は #07130d。Space Grotesk/Inter + Noto Sans JP。
+   LAYOUT: 全幅の見出し、直下に路線図の帯、その下に10ステップを番号の大きい縦リスト、最後にトラブル対処表。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--sub:light-dark(#4a4f57,#a9bdb1);
+--green:#00a862;--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#d9e6de,#1f3a2c);
+--code:light-dark(#0b0b10,#020805);--codeink:#d8f5e4;--card:light-dark(#fff,#0b1c13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.1}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:18px}
+h3{font-size:21px;font-weight:700}
+.lead{font-size:17px;color:var(--sub);max-width:68ch;margin:16px 0 0}
+header.band{padding-bottom:28px}
+/* route map */
+.route{background:var(--green);color:#fff}
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;position:relative;padding:20px 0 8px}
+.map::before{content:"";position:absolute;left:12.5%;right:12.5%;top:76px;height:6px;border-radius:3px;background:rgba(255,255,255,.45)}
+.pulse{position:absolute;top:70px;left:12.5%;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.25);animation:run 5s ease-in-out infinite}
+@keyframes run{0%{left:12.5%}85%,100%{left:calc(87.5% - 18px)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none;display:none}}
+.st{text-align:center;position:relative;z-index:1;padding:0 6px}
+.ic{width:104px;height:104px;margin:0 auto;border-radius:28px;background:#fff;color:#0b0b10;display:grid;place-items:center;box-shadow:0 10px 0 rgba(0,0,0,.14),inset 0 -6px 0 #dff3e8}
+.ic svg{width:56px;height:56px}
+.st b{display:block;font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-size:19px;margin-top:16px}
+.st small{display:block;font-size:14px;opacity:.9}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.chips a{display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:22px;background:rgba(0,0,0,.18);color:#fff;text-decoration:none;font:600 15px Inter,sans-serif}
+.chips a:hover,.chips a:focus-visible{background:#0b0b10;outline:none}
+.summary{margin:26px 0 0;font-size:17px;max-width:72ch}
+/* nav */
+nav.scroll{display:flex;gap:8px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{padding:10px 14px;border-radius:999px;background:var(--mist);color:var(--ink);text-decoration:none;font-size:14px;white-space:nowrap}
+nav a:focus-visible{outline:2px solid var(--green)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* steps */
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.step{display:grid;grid-template-columns:88px minmax(0,1fr);gap:20px;padding:26px 24px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.num{font:700 52px/1 "Space Grotesk",sans-serif;color:var(--green)}
+.where{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--mist);color:var(--sub);margin:6px 0 4px}
+.step p{margin:8px 0;max-width:70ch}
+.step ul{margin:8px 0;padding-inline-start:1.3em;max-width:70ch}
+.code{position:relative;margin:12px 0}
+.code pre{margin:0;background:var(--code);color:var(--codeink);border-radius:12px;padding:16px 18px;padding-top:44px;font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+.code button{position:absolute;top:8px;right:8px;min-height:32px;padding:4px 14px;border:0;border-radius:8px;background:#1e3a2b;color:#d8f5e4;font:600 13px Inter,"Noto Sans JP",sans-serif;cursor:pointer}
+.code button:focus-visible{outline:2px solid var(--green)}
+.code .lbl{position:absolute;top:12px;left:18px;font-size:13px;color:#7fbf9c}
+.tip{border-inline-start:4px solid var(--green);background:var(--mist);padding:10px 14px;border-radius:0 10px 10px 0;font-size:15px;margin:12px 0}
+kbd,.k{font:600 14px Inter,"Noto Sans JP",sans-serif;background:var(--mist);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+@media(max-width:600px){.map{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.map::before,.pulse{display:none}.ic{width:84px;height:84px}.ic svg{width:44px;height:44px}.step{grid-template-columns:1fr;gap:4px;padding:20px 16px}.num{font-size:40px}}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk","Noto Sans JP",sans-serif;background:var(--mist)}
+.shot{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;max-width:760px}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{font-size:14px;color:var(--sub);background:var(--mist);padding:8px 14px;border-top:1px solid var(--line)}
+.shot figcaption b{color:#e5484d}
+.note{font-size:13px;color:var(--sub)}
+footer{color:var(--sub);font-size:14px;border-top:1px solid var(--line)}
+footer a{color:var(--green)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>手元のウェブサイトを、GitHub経由でNetlifyに公開する10ステップ</h1>
+<p class="lead">使うのはブラウザだけ。Gitや専用アプリをPCにインストールする必要はありません。GitHubのサイト上でファイルをアップロード・編集すると、Netlifyが自動で公開し直します。HTML/CSS/JSだけの静的サイトを前提にしています。</p>
+</div></header>
+
+<section class="band route" aria-label="全体の流れ"><div class="wrap">
+<div class="map">
+<div class="pulse" aria-hidden="true"></div>
+<div class="st"><div class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="5" y="8" width="38" height="26" rx="3"/><path d="M17 41h14M24 34v7"/><path d="M14 18l-4 3 4 3M34 18l4 3-4 3M27 15l-5 12" stroke-linecap="round"/></svg></div><b>あなたのPC</b><small>サイトのファイル+ブラウザ</small><div class="chips"><a href="#s1">1</a><a href="#s2">2</a></div></div>
+<div class="st"><div class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="14" cy="12" r="4"/><circle cx="14" cy="36" r="4"/><circle cx="34" cy="20" r="4"/><path d="M14 16v16M34 24c0 6-6 8-16 10"/></svg></div><b>GitHub</b><small>ブラウザでアップロード</small><div class="chips"><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a></div></div>
+<div class="st"><div class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M24 4l18 10v20L24 44 6 34V14z"/><path d="M15 25l6 6 12-13" stroke-linecap="round"/></svg></div><b>Netlify</b><small>ビルド&配信</small><div class="chips"><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a></div></div>
+<div class="st"><div class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"><circle cx="24" cy="24" r="18"/><path d="M6 24h36M24 6c-6 6-6 30 0 36M24 6c6 6 6 30 0 36"/></svg></div><b>公開URL</b><small>〜.netlify.app</small><div class="chips"><a href="#s9">9</a><a href="#s10">10</a></div></div>
+</div>
+<p class="summary">流れはシンプルです。サイトのファイルをGitHubのページにドラッグ&ドロップで上げ、NetlifyにそのGitHubリポジトリを読み込ませます。以後はGitHub上でファイルを直すたびに、Netlifyが自動で公開し直します。</p>
+</div></section>
+
+<nav class="scroll" aria-label="ステップ">
+<a href="#s1">1 アカウント</a><a href="#s2">2 ファイル準備</a><a href="#s3">3 リポジトリ</a><a href="#s4">4 アップロード</a><a href="#s5">5 構成確認</a><a href="#s6">6 ログイン</a><a href="#s7">7 インポート</a><a href="#s8">8 設定</a><a href="#s9">9 公開</a><a href="#s10">10 更新</a><a href="#trouble">困ったとき</a>
+</nav>
+
+<main class="band"><div class="wrap">
+<h2>10のステップ</h2>
+<ol class="steps">
+
+<li class="step" id="s1"><div class="num">1</div><div>
+<h3>GitHubとNetlifyのアカウントを作る</h3><span class="where">ブラウザ</span>
+<p><a href="https://github.com/signup">GitHub</a> でアカウントを作り、続けて <a href="https://app.netlify.com/signup">Netlify</a> に <kbd>Sign up with GitHub</kbd> で登録します。GitHubで登録しておくと、あとの連携がワンクリックで済みます。</p>
+<p>Gitや GitHub Desktop などのアプリをPCに入れる必要はありません。ChromeやEdgeなど、いつものブラウザだけで進められます。</p>
+</div></li>
+
+<li class="step" id="s2"><div class="num">2</div><div>
+<h3>サイトのファイルを整える</h3><span class="where">PC(エクスプローラー / Finder)</span>
+<p>トップページは <span class="k">index.html</span> という名前で、フォルダの一番上に置きます。これがないと、公開後に「Page not found」になります。</p>
+<div class="code"><span class="lbl">例:フォルダ構成</span><button type="button">コピー</button><pre>my-site/
+├─ index.html
+├─ about.html
+├─ css/style.css
+└─ images/logo.png</pre></div>
+<div class="tip">Netlifyはファイル名の大文字と小文字を区別します。<span class="k">Logo.PNG</span> を <span class="k">logo.png</span> で参照すると画像が出ません。<span class="k">.env</span> のようなパスワード入りのファイルや <span class="k">node_modules</span> はアップロードしないでください。</div>
+</div></li>
+
+<li class="step" id="s3"><div class="num">3</div><div>
+<h3>GitHubでリポジトリを作る</h3><span class="where">github.com</span>
+<p>右上の <kbd>+</kbd> → <kbd>New repository</kbd> を開き、名前(例:<span class="k">my-site</span>)を入れて Public か Private を選びます。Netlifyはどちらでも公開できます。</p>
+<p>「Add README」は Off のままでかまいません。右下の <kbd>Create repository</kbd> を押すと、空のリポジトリができます。</p><figure class="shot"><img src="img/03-new-repo.webp" alt="Repository name に名前を入れると「is available」と表示されます。右下の Create repository で作成します。" loading="lazy"><figcaption>Repository name に名前を入れると「is available」と表示されます。右下の Create repository で作成します。</figcaption></figure>
+</div></li>
+
+<li class="step" id="s4"><div class="num">4</div><div>
+<h3>ブラウザでファイルをアップロードする</h3><span class="where">github.com</span>
+<p>空のリポジトリなら画面の「<strong>uploading an existing file</strong>」リンク、READMEがある場合は <kbd>Add file</kbd> → <kbd>Upload files</kbd> を開きます。</p><figure class="shot"><img src="img/04a-empty-repo.webp" alt="作成直後の画面。<b>赤枠</b>の「uploading an existing file」をクリックします。" loading="lazy"><figcaption>作成直後の画面。<b>赤枠</b>の「uploading an existing file」をクリックします。</figcaption></figure>
+<ul>
+<li><strong>my-site フォルダを開き、中身(index.html、css、images など)をすべて選んで</strong>、画面にドラッグ&ドロップします。フォルダごとドロップすると、中のフォルダ構成もそのまま上がります。</li>
+<li>「choose your files」ボタンではフォルダを選べないため、css や images などのサブフォルダはドラッグ&ドロップで上げてください。</li>
+<li>下の「Commit changes」に変更内容のメモ(例:<span class="k">最初のアップロード</span>)を書いて、緑の <kbd>Commit changes</kbd> を押します。</li>
+</ul><figure class="shot"><img src="img/04b-upload.webp" alt="ファイルが一覧に並んだら、コミットのメモを書いて<b>赤枠</b>の Commit changes を押します。" loading="lazy"><figcaption>ファイルが一覧に並んだら、コミットのメモを書いて<b>赤枠</b>の Commit changes を押します。</figcaption></figure>
+<div class="tip">ブラウザからのアップロードは、1ファイル25MBまで、1回100ファイルまでです。ファイル数が多いときは何回かに分けて上げます。</div>
+</div></li>
+
+<li class="step" id="s5"><div class="num">5</div><div>
+<h3>ファイルの配置を確認する</h3><span class="where">github.com</span>
+<p>リポジトリのトップページを開くと、ファイル一覧の中に <span class="k">index.html</span> が<strong>直接</strong>並んでいるはずです。</p><figure class="shot"><img src="img/05-repo-files.webp" alt="<b>赤枠</b>のように index.html がフォルダに入らず一番上にあれば OK です。" loading="lazy"><figcaption><b>赤枠</b>のように index.html がフォルダに入らず一番上にあれば OK です。</figcaption></figure>
+<p><span class="k">my-site/</span> というフォルダが1つだけ表示される場合は、フォルダを丸ごと上げたため1階層深くなっています。そのままでも、ステップ8で Publish directory に <span class="k">my-site</span> と入れれば公開できます。</p>
+</div></li>
+
+<li class="step" id="s6"><div class="num">6</div><div>
+<h3>Netlifyにログインする</h3><span class="where">app.netlify.com</span>
+<p><a href="https://app.netlify.com/">app.netlify.com</a> を開き、<kbd>Log in with GitHub</kbd> でログインします。Projects の一覧が表示されたら、右上の <kbd>Add new project</kbd> を押します。</p>
+</div></li>
+
+<li class="step" id="s7"><div class="num">7</div><div>
+<h3>GitHubリポジトリを選ぶ</h3><span class="where">Netlify</span>
+<p>「Let's create your new project」の画面に移ります。「Import a Git repository」の <kbd>GitHub</kbd> を押してください。</p>
+<figure class="shot"><img src="img/07a-netlify-start.webp" alt="<b>赤枠</b>の GitHub を押します。上の AI エージェント欄やアップロード欄は今回使いません。" loading="lazy"><figcaption><b>赤枠</b>の GitHub を押します。上の AI エージェント欄やアップロード欄は今回使いません。</figcaption></figure>
+<p>初めて使うときは、GitHubの認証画面が別のウィンドウで開きます。NetlifyのGitHub Appに、<strong>Only select repositories</strong> で今回のリポジトリへのアクセスを許可します(All repositories でも可)。</p>
+<p>リポジトリの一覧が出たら、右の検索欄に名前を入れて絞り込み、クリックします。</p>
+<figure class="shot"><img src="img/07b-select-repo.webp" alt="検索欄で絞り込み、<b>赤枠</b>の行をクリックします。一覧に出ないときは、下部の「Configure the Netlify app on GitHub」からアクセスを許可します。" loading="lazy"><figcaption>検索欄で絞り込み、<b>赤枠</b>の行をクリックします。一覧に出ないときは、下部の「Configure the Netlify app on GitHub」からアクセスを許可します。</figcaption></figure>
+</div></li>
+
+<li class="step" id="s8"><div class="num">8</div><div>
+<h3>公開の設定を確認する</h3><span class="where">Netlify</span>
+<p>「Review configuration」の画面です。<strong>Project name</strong> を入れると、それが公開URLになります(例:<span class="k">my-site-2026</span> → my-site-2026.netlify.app)。空欄のままなら、ランダムな名前が付きます。</p><p>HTMLだけのサイトはビルドが不要なので、下の項目は空欄のままでかまいません。</p><figure class="shot"><img src="img/08-config.webp" alt="Build command と Publish directory は空欄のまま。main ブランチが選ばれていることを確認します。" loading="lazy"><figcaption>Build command と Publish directory は空欄のまま。main ブランチが選ばれていることを確認します。</figcaption></figure>
+<table class="stack">
+<thead><tr><th>項目</th><th>設定値</th><th>補足</th></tr></thead>
+<tbody>
+<tr><td>Branch to deploy</td><td>main</td><td>そのままでOK</td></tr>
+<tr><td>Base directory</td><td>(空欄)</td><td></td></tr>
+<tr><td>Build command</td><td>(空欄)</td><td>HTMLをそのまま公開するので不要</td></tr>
+<tr><td>Publish directory</td><td>(空欄)</td><td>index.html が my-site/ の中にあるなら my-site</td></tr>
+</tbody></table>
+<p>Netlifyが自動で値を入れることもありますが、HTMLだけのサイトなら上の表のとおりで問題ありません。ページの一番下までスクロールします。</p><figure class="shot"><img src="img/08b-deploy-btn.webp" alt="一番下の<b>赤枠</b>「Deploy(リポジトリ名)」を押すと公開が始まります。" loading="lazy"><figcaption>一番下の<b>赤枠</b>「Deploy(リポジトリ名)」を押すと公開が始まります。</figcaption></figure>
+</div></li>
+
+<li class="step" id="s9"><div class="num">9</div><div>
+<h3>公開URLを確認する</h3><span class="where">Netlify</span>
+<p>10秒ほどで「Project overview」画面に切り替わり、<span class="k">〜.netlify.app</span> のURLが表示されます。Activity 欄に緑の <strong>Published</strong> が出ていれば公開完了です。名前の横の <strong>Public</strong> は、誰でも見られる状態を示します。</p>
+<figure class="shot"><img src="img/09a-published.webp" alt="<b>赤枠</b>のURLが公開アドレスです。クリックするとサイトが開きます。" loading="lazy"><figcaption><b>赤枠</b>のURLが公開アドレスです。クリックするとサイトが開きます。</figcaption></figure><figure class="shot"><img src="img/09b-live.webp" alt="実際に公開されたサンプルページ。" loading="lazy"><figcaption>実際に公開されたサンプルページ。</figcaption></figure>
+<p>URLの名前は、左メニューの <kbd>Project configuration</kbd> → <kbd>Change project name</kbd> で後から変えられます。失敗したときは Activity の行を開き、ログの赤い行を確認します。</p>
+</div></li>
+
+<li class="step" id="s10"><div class="num">10</div><div>
+<h3>更新はGitHubの画面で。独自ドメインも設定可能</h3><span class="where">github.com → 自動で公開</span>
+<p>サイトを直す方法は3つあり、どれもブラウザだけでできます。</p>
+<ul>
+<li><strong>1ファイルを少し直す:</strong>ファイルを開いて右上の鉛筆アイコン(Edit)で編集 → <kbd>Commit changes</kbd>。</li>
+<li><strong>差し替え・追加:</strong><kbd>Add file</kbd> → <kbd>Upload files</kbd> で同じ名前のファイルを上げると、上書きされます。</li>
+<li><strong>まとめて編集:</strong>リポジトリ画面でキーボードの <kbd>.</kbd>(ピリオド)を押すと、ブラウザ版エディタ <span class="k">github.dev</span> が開きます。複数のファイルを直してから、左の「ソース管理」からまとめてコミットできます。</li>
+</ul>
+<figure class="shot"><img src="img/10-edit.webp" alt="GitHubでファイルを開いたところ。<b>赤枠</b>の鉛筆アイコンで、その場で編集できます。" loading="lazy"><figcaption>GitHubでファイルを開いたところ。<b>赤枠</b>の鉛筆アイコンで、その場で編集できます。</figcaption></figure>
+<p>ファイルを削除するときは、ファイルを開いて右上の <kbd>…</kbd> → <kbd>Delete file</kbd> を選びます。コミットするたびにNetlifyが自動で公開し直すので、1分ほどで反映されます。</p>
+<p>独自ドメインを使うときは、Netlifyの <kbd>Domain management</kbd> → <kbd>Add a domain</kbd> から追加して、案内どおりにDNSを設定します。HTTPS証明書は自動で発行されます。</p>
+</div></li>
+</ol>
+</div></main>
+
+<section class="band" id="trouble" style="background:var(--mist)"><div class="wrap">
+<h2>うまくいかないときのチェック表</h2>
+<table class="stack">
+<thead><tr><th>症状</th><th>よくある原因</th><th>直し方</th></tr></thead>
+<tbody>
+<tr><td>Page not found(404)</td><td>index.html が一番上にない/Publish directory の指定違い</td><td>GitHubで index.html の場所を確認し、Publish directory をそのフォルダに合わせて再デプロイ</td></tr>
+<tr><td>my-site フォルダが1段深くなった</td><td>フォルダを丸ごとドロップした</td><td>Publish directory に my-site と入れる。または中身だけを上げ直す</td></tr>
+<tr><td>画像やCSSが出ない</td><td>大文字と小文字の不一致、サブフォルダの上げ忘れ、<span class="k">/</span> から始まるパス</td><td>GitHub上の名前と参照を完全に一致させ、<span class="k">css/style.css</span> のような相対パスにする</td></tr>
+<tr><td>アップロードできない</td><td>25MBを超えるファイル、または100ファイルを超える量</td><td>画像を圧縮する。何回かに分けてアップロードする</td></tr>
+<tr><td>直したのに反映されない</td><td>Commit changes を押していない/ブラウザのキャッシュ</td><td>GitHubでコミット履歴を確認し、Netlifyの Deploys で「Published」になっているかを見る。ページを強制再読み込みする</td></tr>
+<tr><td>Netlifyにリポジトリが出ない</td><td>NetlifyのGitHub Appにアクセス権がない</td><td>GitHubの Settings → Applications → Netlify で対象リポジトリを追加</td></tr>
+</tbody></table>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>スクリーンショットは2026年11月30日に実際の操作画面で撮影したものです(ユーザー名は「your-name」に置き換え、アイコンはぼかしています)。画面のデザインは予告なく変わることがあります。Netlifyでは「Site」が「Project」に改称されており、古い記事では「Add new site」と表記されています。参考:<a href="https://docs.netlify.com/manage/projects/add-new-project/">Netlify Docs – Add new project</a> / <a href="https://docs.github.com/ja/repositories/working-with-files/managing-files/adding-a-file-to-a-repository">GitHub Docs – リポジトリにファイルを追加する</a></p>
+</div></footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.code button')) {
+    b.addEventListener('click', async () => {
+      const t = b.parentElement.querySelector('pre').textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'コピーしました'; }
+      catch (e) { b.textContent = '選択してコピー'; const r = document.createRange(); r.selectNodeContents(b.parentElement.querySelector('pre')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      setTimeout(() => { b.textContent = 'コピー'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>
