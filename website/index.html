@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIで作品サイトを公開</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 作り手に向けた、落ち着いた実務ガイド。専門用語は最小限、コピーして使える依頼文つき。
+   IDEA: ギャラリーの展示壁。作品を額に入れて壁に掛ける=テンプレートに作品を入れてWebに掛ける。
+   PICTURE: 白い壁に3つの額(イラスト・写真・3D)と、テンプレート→AI→公開の流れのキャプションプレート。
+   COLOUR and TYPE: ギャラリーの白壁 #f6f6f3 と墨 #141414、差し色は展示ライトの青 #2f4bff。夜は暗い展示室。Zen Kaku Gothic New + Space Grotesk。
+   LAYOUT: 見出し→展示壁の帯→節リンク→10ステップ(大きな番号)→依頼文→チェック表。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6f3,#0f1013);--ink:light-dark(#141414,#ecebe6);--sub:light-dark(#55565c,#a3a4aa);
+--accent:light-dark(#2f4bff,#8796ff);--wall:light-dark(#e9e8e2,#17181d);--line:light-dark(#d8d7d0,#2a2b31);
+--card:light-dark(#ffffff,#15161a);--mist:light-dark(#eef0ff,#1a1d33);--code:#0f1013;--codeink:#e4e6ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Space Grotesk","Zen Kaku Gothic New",sans-serif;font-weight:700;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.12}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:18px}
+h3{font-size:21px}
+.lead{font-size:17px;color:var(--sub);max-width:70ch;margin:16px 0 0}
+a{color:var(--accent)}
+/* gallery wall */
+.wall{background:var(--wall);border-block:1px solid var(--line)}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,44px);align-items:end;padding-top:10px}
+.fr{text-align:center}
+.art{aspect-ratio:4/5;border:10px solid light-dark(#1b1b1b,#2b2c31);background:#fff;box-shadow:0 18px 30px -14px rgba(0,0,0,.45),inset 0 0 0 14px #fff;position:relative;overflow:hidden}
+.fr:nth-child(2) .art{aspect-ratio:5/4}
+.art svg{position:absolute;inset:14px;width:calc(100% - 28px);height:calc(100% - 28px)}
+.plate{display:inline-block;margin-top:16px;background:var(--card);border:1px solid var(--line);padding:6px 14px;font-size:14px;border-radius:2px}
+.plate b{font-family:"Space Grotesk",sans-serif;display:block;font-size:15px}
+.light{height:10px;width:56%;margin:0 auto 14px;border-radius:6px;background:radial-gradient(closest-side,rgba(47,75,255,.35),transparent)}
+.flow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:30px;font-size:15px}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.flow i{font-style:normal;color:var(--accent);font-weight:700}
+/* nav */
+nav.scroll{display:flex;gap:8px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{padding:10px 14px;border-radius:999px;background:var(--mist);color:var(--ink);text-decoration:none;font-size:14px;white-space:nowrap}
+nav a:focus-visible{outline:2px solid var(--accent)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* steps */
+.part{font:700 15px "Space Grotesk","Zen Kaku Gothic New",sans-serif;color:var(--accent);margin:34px 0 12px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.step{display:grid;grid-template-columns:88px minmax(0,1fr);gap:20px;padding:26px 24px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.num{font:700 52px/1 "Space Grotesk",sans-serif;color:var(--accent)}
+.where{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--mist);color:var(--sub);margin:6px 0 4px}
+.step p,.step ul{max-width:72ch}.step p{margin:8px 0}.step ul{margin:8px 0;padding-inline-start:1.3em}
+.code{position:relative;margin:12px 0}
+.code pre{margin:0;background:var(--code);color:var(--codeink);border-radius:12px;padding:44px 18px 16px;font:14px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.code button{position:absolute;top:8px;right:8px;min-height:32px;padding:4px 14px;border:0;border-radius:8px;background:#2a2f5c;color:#e4e6ff;font:600 13px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
+.code button:focus-visible{outline:2px solid #8796ff}
+.code .lbl{position:absolute;top:12px;left:18px;font-size:13px;color:#9aa3ff}
+.tip{border-inline-start:4px solid var(--accent);background:var(--mist);padding:10px 14px;border-radius:0 10px 10px 0;font-size:15px;margin:12px 0}
+kbd,.k{font:600 14px "Zen Kaku Gothic New",sans-serif;background:var(--mist);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+h4{font:700 17px "Space Grotesk","Zen Kaku Gothic New",sans-serif;margin:22px 0 4px}
+.tpl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.tpl div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.tpl b{font-family:"Space Grotesk",sans-serif;font-size:17px;display:block}
+.tpl small{display:block;font-size:14px;color:var(--sub);line-height:1.6}
+.shot{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;max-width:720px}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{font-size:14px;color:var(--sub);background:var(--mist);padding:8px 14px;border-top:1px solid var(--line)}
+.shot figcaption b{color:#e5484d}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk","Zen Kaku Gothic New",sans-serif;background:var(--mist)}
+td.n{white-space:nowrap}
+footer{color:var(--sub);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){.frames{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.art{border-width:6px;box-shadow:0 10px 18px -10px rgba(0,0,0,.45),inset 0 0 0 8px #fff}.art svg{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}.plate{font-size:12px;padding:4px 8px}.plate b{font-size:13px}.tpl{grid-template-columns:1fr}.step{grid-template-columns:1fr;gap:4px;padding:20px 16px}.num{font-size:40px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>無料テンプレートとAIで作る、イラスト・写真・3Dの作品サイト ― GitHub → Netlify 公開までの10ステップ</h1>
+<p class="lead">HTML5 UPのテンプレートをAIに渡して、自分の作品と文章を入れてもらいます。仕上がったファイルはGitHubにブラウザから上げ、Netlifyで公開します。コードを書いたり、アプリをインストールしたりする必要はありません。</p>
+</div></header>
+
+<section class="band wall" aria-label="完成イメージ"><div class="wrap">
+<div class="frames">
+<div class="fr"><div class="light"></div><div class="art"><svg viewBox="0 0 100 125" aria-hidden="true"><rect width="100" height="125" fill="#ffe7d6"/><circle cx="68" cy="34" r="16" fill="#ff8a5c"/><path d="M0 92 Q30 62 55 86 T100 78 V125 H0Z" fill="#2f4bff"/><path d="M0 104 Q40 84 100 100 V125 H0Z" fill="#141c66"/><path d="M22 60 q8-14 18 0" stroke="#141414" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></div><span class="plate"><b>Illustration</b>イラスト作品</span></div>
+<div class="fr"><div class="light"></div><div class="art"><svg viewBox="0 0 125 100" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4ff"/><stop offset="1" stop-color="#f3d9c4"/></linearGradient></defs><rect width="125" height="100" fill="url(#sk)"/><path d="M0 70 L30 40 L52 62 L78 30 L125 72 V100 H0Z" fill="#3a3f55"/><path d="M0 82 Q60 70 125 84 V100 H0Z" fill="#1e2233"/><circle cx="96" cy="22" r="7" fill="#fff6e8"/></svg></div><span class="plate"><b>Photography</b>写真作品</span></div>
+<div class="fr"><div class="light"></div><div class="art"><svg viewBox="0 0 100 125" aria-hidden="true"><rect width="100" height="125" fill="#eceef8"/><ellipse cx="50" cy="96" rx="30" ry="6" fill="#c9ccdc"/><g><path d="M50 30 L76 45 L50 60 L24 45Z" fill="#8796ff"/><path d="M24 45 L50 60 V90 L24 75Z" fill="#2f4bff"/><path d="M76 45 L50 60 V90 L76 75Z" fill="#141c66"/></g></svg></div><span class="plate"><b>3D</b>3D作品(レンダリング画像)</span></div>
+</div>
+<div class="flow" aria-label="全体の流れ"><span>作品を準備</span><i>→</i><span>HTML5 UPでテンプレート選び</span><i>→</i><span>AIに作品とテンプレートを渡す</span><i>→</i><span>GitHubにアップロード</span><i>→</i><span>Netlifyで公開</span></div>
+</div></section>
+
+<nav class="scroll" aria-label="ステップ">
+<a href="#s1">1 作品の書き出し</a><a href="#s2">2 テンプレート</a><a href="#s3">3 中身の確認</a><a href="#s4">4 サイト原稿</a><a href="#s5">5 AIに依頼</a><a href="#s6">6 種類別表示</a><a href="#s7">7 確認と修正</a><a href="#s8">8 GitHub</a><a href="#s9">9 Netlify</a><a href="#s10">10 更新</a><a href="#check">公開前チェック</a>
+</nav>
+
+<main class="band"><div class="wrap">
+<h2>10のステップ</h2>
+
+<p class="part">PART 1 ― 素材とテンプレートをそろえる</p>
+<ol class="steps">
+
+<li class="step" id="s1"><div class="num">1</div><div>
+<h3>作品をWeb用に書き出す</h3><span class="where">いつものソフト(Photoshop・Clip Studio・Lightroom・Blender など)</span>
+<table class="stack">
+<thead><tr><th>種類</th><th>形式</th><th>目安</th></tr></thead>
+<tbody>
+<tr><td>イラスト</td><td>JPG(透過があればPNG)、またはWebP</td><td>長辺2000px前後、1枚1MB以下</td></tr>
+<tr><td>写真</td><td>JPG / WebP</td><td>長辺2000〜2400px、1枚1MB以下</td></tr>
+<tr><td>3D(レンダリング)</td><td>JPG / WebP(透過が必要ならPNG)</td><td>長辺2000〜2400px、1枚1MB以下。写真と同じ扱いでOK</td></tr>
+<tr><td>サムネイル</td><td>JPG / WebP</td><td>長辺600〜800px(一覧用に縮小したもの)</td></tr>
+</tbody></table>
+<p>3D作品は、Blenderなどでレンダリングした<strong>静止画</strong>として書き出します。写真と同じように1枚の画像として並べられるので、特別な仕組みは必要ありません。</p>
+<p>ファイル名は <span class="k">2026-yuugure.jpg</span> のように、<strong>半角英数字・小文字・ハイフン</strong>だけにします。日本語名や空白は、リンク切れの原因になりがちです。</p>
+<div class="tip">写真には、撮影場所のGPS情報(Exif)が残っていることがあります。書き出しの設定で「位置情報を削除」を選ぶか、メタデータを含めずに書き出してください。自宅の場所が特定されるのを防げます。</div>
+</div></li>
+
+<li class="step" id="s2"><div class="num">2</div><div>
+<h3>HTML5 UPでテンプレートを選ぶ</h3><span class="where">html5up.net</span>
+<p><a href="https://html5up.net/">HTML5 UP</a>(正しいアドレスは <span class="k">html5up.net</span>)は、無料でスマホにも対応したテンプレート集です。各テンプレートの <kbd>Demo</kbd> で見た目を確かめ、気に入ったら <kbd>Download</kbd> でZIPを保存します。作品サイトに向いているのは、たとえば次の3つです。</p>
+<div class="tpl">
+<div><b>Multiverse</b><small>サムネイルが並ぶギャラリー。クリックで拡大表示(ライトボックス)。イラスト向き</small></div>
+<div><b>Lens</b><small>写真を全画面で1枚ずつ見せるタイプ。写真向き</small></div>
+<div><b>Big Picture</b><small>大きな画像で区切る1ページ構成。作品数が少ないとき向き</small></div>
+</div>
+<div class="tip">テンプレートは <strong>CC BY 3.0</strong> ライセンスです。個人でも商用でも、改変して使えます。条件はクレジットを表示することなので、フッターにある「Design: HTML5 UP」の表記は<strong>消さずに残します</strong>(AIへの依頼文にも書いておきます)。</div>
+</div></li>
+
+<li class="step" id="s3"><div class="num">3</div><div>
+<h3>ZIPを展開して、中身を確かめる</h3><span class="where">PC(エクスプローラー / Finder)</span>
+<p>ZIPをダブルクリックで展開し、<span class="k">index.html</span> をダブルクリックすると、ブラウザでデモと同じ画面が開きます。中身はおおむね次のとおりです。</p>
+<div class="code"><span class="lbl">例:Multiverse の中身</span><button type="button">コピー</button><pre>multiverse/
+├─ index.html      ← ページ本体(AIに書き換えてもらう)
+├─ assets/         ← CSS・JavaScript・フォント(触らない)
+├─ images/         ← サンプル画像(自分の作品に差し替える)
+│   └─ fulls/ thumbs/  ← 拡大用とサムネイル用
+├─ LICENSE.txt
+└─ README.txt</pre></div>
+<p>イラスト・写真・3Dのどの作品も、<span class="k">images/</span> の中に入れます(テンプレートの作りに合わせて、<span class="k">fulls/</span> に原寸、<span class="k">thumbs/</span> にサムネイル)。サンプル画像は、差し替えが終わったら削除してかまいません。</p>
+</div></li>
+</ol>
+
+<p class="part">PART 2 ― AIにサイトを作ってもらう</p>
+<ol class="steps" start="4">
+
+<li class="step" id="s4"><div class="num">4</div><div>
+<h3>AIに渡す「サイト原稿」をまとめる</h3><span class="where">メモ帳・Googleスプレッドシート・Excel など</span>
+<p>AIは、渡された情報からしかサイトを作れません。<strong>サイト全体の情報</strong>、<strong>About</strong>、<strong>作品リスト</strong>の3つを1つの原稿にまとめておくと、ずれが減り、更新のときもそのまま使い回せます。</p>
+
+<h4>① サイト全体の情報</h4>
+<div class="code"><span class="lbl">サイト情報</span><button type="button">コピー</button><pre>■ サイト情報
+サイト名:山田アキ Works
+キャッチコピー(1行):日常の光を、絵と写真と3Dで。
+説明文(検索結果に出る文・80字前後):イラストレーター山田アキのポートフォリオ。イラスト、写真、3DCG作品を掲載しています。
+雰囲気:暗めの背景、作品が主役、余白多め、日本語
+メニュー:Works / About / Contact</pre></div>
+
+<h4>② About(プロフィール)</h4>
+<p>短い紹介と詳しい経歴を分けておくと、AIがトップ用とAbout用に使い分けられます。ない項目は書かなくてかまいません。</p>
+<div class="code"><span class="lbl">About</span><button type="button">コピー</button><pre>■ About
+名前(表記):山田アキ / Aki Yamada
+肩書き:イラストレーター / フォトグラファー / 3Dアーティスト
+短い紹介(50字前後・トップ用):……
+自己紹介(200〜300字・About用):……
+制作スタンス(1〜3文):……
+使用ツール:Procreate、Photoshop、Lightroom、Blender
+経歴・展示(新しい順):
+- 2026年 グループ展「〇〇」(東京・〇〇ギャラリー)
+- 2025年 〇〇コンテスト 入選
+お仕事の実績(あれば):書籍装画、Webメディアの挿絵 など
+プロフィール画像:profile.jpg(なければ「なし」)
+連絡先:メール works@example.com / Instagram https://instagram.com/xxxx / X https://x.com/xxxx
+お仕事の受付:受付中(イラスト制作・写真撮影)</pre></div>
+
+<h4>③ 作品リスト</h4>
+<p>作品1点につき1行で書きます。項目は次の9つです。表計算ソフトで作り、そのまま全部コピーしてAIに貼り付けると楽です(タブ区切りのまま読み取ってくれます)。</p>
+<table class="stack">
+<thead><tr><th>項目</th><th>書き方</th><th>例</th></tr></thead>
+<tbody>
+<tr><td>順番</td><td>表示したい順。<strong>10, 20, 30…と10刻み</strong>にしておくと、あとで15番に1点を差し込めます</td><td>10</td></tr>
+<tr><td>ファイル名</td><td>images に入れた名前と完全に同じに</td><td>2026-yuugure.jpg</td></tr>
+<tr><td>種類</td><td>イラスト / 写真 / 3D のどれか</td><td>イラスト</td></tr>
+<tr><td>タイトル</td><td>作品名。無題なら「Untitled」</td><td>夕暮れの坂</td></tr>
+<tr><td>英題(任意)</td><td>海外にも見せたいとき</td><td>Slope at Dusk</td></tr>
+<tr><td>年</td><td>制作年</td><td>2026</td></tr>
+<tr><td>技法・情報</td><td>イラスト=ツール、写真=機材や場所、3D=ソフトとレンダラー</td><td>Procreate</td></tr>
+<tr><td>キャプション</td><td>拡大表示のときに出す説明。<strong>40〜120字</strong>が読みやすい</td><td>帰り道の坂で見た…</td></tr>
+<tr><td>ピックアップ</td><td>トップで大きく見せたい作品に「○」(3〜6点)</td><td>○</td></tr>
+</tbody></table>
+<div class="code"><span class="lbl">作品リスト(表計算からコピーした形)</span><button type="button">コピー</button><pre>■ 作品リスト
+順番	ファイル名	種類	タイトル	英題	年	技法・情報	キャプション	ピックアップ
+10	2026-yuugure.jpg	イラスト	夕暮れの坂	Slope at Dusk	2026	Procreate	帰り道の坂で見た、空が一瞬だけ橙色になる時間を描きました。	○
+20	2026-room.jpg	3D	午後の部屋	Afternoon Room	2026	Blender / Cycles	窓から差し込む光だけで、部屋の静けさを表現した習作です。	○
+30	2025-umi.jpg	写真	冬の海	Winter Sea	2025	α7 IV / 35mm	風の強い朝、誰もいない海岸で撮影。	
+40	2025-neko.jpg	イラスト	ねこの午睡		2025	Photoshop	友人の飼い猫をモデルにした一枚。	</pre></div>
+<div class="tip">並び順のルールも1行で書いておきます。例:「順番の数字の小さい順に並べる。ピックアップ○はトップの大きな枠に表示」。順番を付けなかった場合は「新しい年の順」などと指定します。キャプションに書いた内容は、画像の説明(alt属性)にも使われます。</div>
+<p>完成した原稿は <span class="k">site-content.txt</span> などの名前で保存しておきます。新作を追加するときは、この原稿に1行足して、そのままAIに渡せば更新できます(ステップ10)。</p>
+</div></li>
+
+<li class="step" id="s5"><div class="num">5</div><div>
+<h3>テンプレートを添付して、AIに依頼する</h3><span class="where">Claude などのAIチャット</span>
+<p>テンプレートの <strong>index.html</strong>(ZIPごとでも可)と、ステップ4のサイト原稿をAIのチャットに添付します。作品画像は数枚あれば十分です(AIが雰囲気を見るため)。依頼文は次のとおりです。</p>
+<div class="code"><span class="lbl">依頼文(コピーして使えます)</span><button type="button">コピー</button><pre>添付した HTML5 UP のテンプレート「Multiverse」の index.html を、私の作品サイトに書き換えてください。
+
+条件:
+1. テンプレートのデザイン・CSS・JavaScript・フォルダ構成は変えず、index.html の中身だけを編集する
+2. 作品リストの「順番」の小さい順に並べる。画像のパスは images/fulls/ファイル名 と images/thumbs/ファイル名
+   ・タイトル、年、技法はサムネイルの下に、キャプションは拡大表示のときに表示する
+   ・ピックアップ○の作品はトップで大きく見せる
+3. 各画像の alt 属性に、作品タイトルとキャプションの要約を入れる
+4. 作品を「イラスト」「写真」「3D」の3種類に分け、上部のボタンで種類ごとに絞り込んで見られるようにする
+5. 「About」の内容で自己紹介と経歴のセクションを作り、連絡先も載せる。サイト情報の説明文を meta description に、サイト名を title に設定する
+6. フッターの「Design: HTML5 UP」のクレジットは必ず残し、横に「© 2026 山田アキ」を加える
+7. 使わないサンプルの文章やリンクは削除する
+8. 完成した index.html の全文を、そのまま保存できる形で出力する
+
+(ここにステップ4のサイト原稿 ① サイト情報・② About・③ 作品リスト を貼る)</pre></div>
+<div class="tip">AIの返答が長くて途中で切れたときは「続きを出力して」と送ります。Claudeならファイルとして受け取れることが多く、ダウンロードしたものでテンプレートの index.html を<strong>上書き</strong>します。</div>
+</div></li>
+
+<li class="step" id="s6"><div class="num">6</div><div>
+<h3>作品を種類別に見られるようにする</h3><span class="where">AIチャット</span>
+<p>イラスト・写真・3Dが混ざって並ぶと、見る人は目当ての作品を探しにくくなります。次のどちらかの見せ方をAIに頼みます(ステップ5の依頼文の条件4に入れてあります)。</p>
+<ul>
+<li><strong>絞り込みボタン:</strong>一覧の上に「すべて / イラスト / 写真 / 3D」のボタンを置き、押した種類だけを表示する。1ページのまま整理できます。</li>
+<li><strong>区切り見出し:</strong>「Illustration」「Photography」「3D」の見出しで一覧を3つに分ける。作品数が少ないときはこちらが簡単です。</li>
+</ul>
+<div class="code"><span class="lbl">追加の依頼文(区切り見出しにしたいとき)</span><button type="button">コピー</button><pre>絞り込みボタンはやめて、作品一覧を「Illustration」「Photography」「3D」の3つの見出しで区切ってください。各見出しの下には、その種類の作品だけを新しい順に並べてください。</pre></div>
+<div class="tip">3Dはレンダリング画像なので、写真と同じギャラリーにそのまま並べられます。制作過程を見せたいときは、ワイヤーフレームや作業画面のキャプチャを「メイキング」として2枚目に添えるのもおすすめです。</div>
+</div></li>
+
+<li class="step" id="s7"><div class="num">7</div><div>
+<h3>ブラウザで確認して、直してもらう</h3><span class="where">PC のブラウザ + AIチャット</span>
+<p>上書きした <span class="k">index.html</span> をダブルクリックで開き、次の点を確認します。</p>
+<ul>
+<li>作品の画像がすべて表示されるか(出ない場合は、ファイル名やフォルダが依頼文と合っているか)</li>
+<li>ブラウザの幅を狭めたとき(スマホの幅)に崩れないか</li>
+<li>リンク・メールアドレス・SNSのURLが正しいか</li>
+</ul>
+<p>気になる点は、AIに具体的に伝えます。例:「作品の並び順を新しい順に」「プロフィールを写真の横に」「3Dの枠を正方形に」。修正後の全文を受け取り、もう一度上書きします。</p>
+</div></li>
+</ol>
+
+<p class="part">PART 3 ― GitHub と Netlify で公開する</p>
+<ol class="steps" start="8">
+
+<li class="step" id="s8"><div class="num">8</div><div>
+<h3>GitHubにリポジトリを作り、ブラウザからアップロードする</h3><span class="where">github.com</span>
+<p>GitHubの右上の <kbd>+</kbd> → <kbd>New repository</kbd> で、リポジトリ(例:<span class="k">my-portfolio</span>)を作ります。</p>
+<figure class="shot"><img src="img/03-new-repo.webp" alt="GitHubの新規リポジトリ作成画面" loading="lazy"><figcaption>名前を入れて、右下の Create repository で作成します。</figcaption></figure>
+<p>作成直後の画面で「uploading an existing file」を開き、テンプレートフォルダの<strong>中身</strong>(index.html、assets、images、LICENSE.txt)をまとめてドラッグ&ドロップします。終わったら <kbd>Commit changes</kbd> を押します。</p>
+<figure class="shot"><img src="img/04b-upload.webp" alt="GitHubのファイルアップロード画面" loading="lazy"><figcaption>ファイルが並んだら、<b>赤枠</b>の Commit changes を押します(画面は練習用リポジトリのもの)。</figcaption></figure>
+<div class="tip">ブラウザからは<strong>1回100ファイルまで</strong>です。テンプレートは assets だけでもファイル数が多いので、「assets フォルダ」「images フォルダ」「残りのファイル」のように、何回かに分けてアップロードしてください。1ファイル25MBを超える画像は上げられないので、書き出し時に縮小しておきます。</div>
+<p>最後に、リポジトリのトップに <span class="k">index.html</span> が直接並んでいることを確認します。</p>
+<figure class="shot"><img src="img/05-repo-files.webp" alt="アップロード後のファイル一覧" loading="lazy"><figcaption>index.html がフォルダに入らず一番上にあれば OK です。</figcaption></figure>
+</div></li>
+
+<li class="step" id="s9"><div class="num">9</div><div>
+<h3>Netlifyで読み込んで公開する</h3><span class="where">app.netlify.com</span>
+<p><a href="https://app.netlify.com/">app.netlify.com</a> に GitHub アカウントでログインします。<kbd>Add new project</kbd> → 「Import a Git repository」の <kbd>GitHub</kbd> → リポジトリを選択、の順に進みます。</p>
+<figure class="shot"><img src="img/07a-netlify-start.webp" alt="Netlifyの新規プロジェクト作成画面" loading="lazy"><figcaption><b>赤枠</b>の GitHub を押し、一覧から作品サイトのリポジトリを選びます。</figcaption></figure>
+<p>設定画面では、<strong>Project name</strong> に好きな名前(例:<span class="k">aki-yamada-works</span>)を入れます。これがそのまま URL になります。テンプレートはHTMLだけで動くので、Build command と Publish directory は<strong>空欄</strong>のままにして、一番下の <kbd>Deploy</kbd> を押します。</p>
+<figure class="shot"><img src="img/08b-deploy-btn.webp" alt="Deployボタン" loading="lazy"><figcaption>一番下の Deploy ボタンを押すと公開が始まります。</figcaption></figure>
+<figure class="shot"><img src="img/09a-published.webp" alt="公開完了の画面" loading="lazy"><figcaption><b>赤枠</b>の 〜.netlify.app が公開URLです。Published と出れば完了です(画面は練習用プロジェクトのもの)。</figcaption></figure>
+</div></li>
+
+<li class="step" id="s10"><div class="num">10</div><div>
+<h3>作品を追加・更新する</h3><span class="where">github.com(AIチャットと組み合わせる)</span>
+<p>新作を追加するときの流れです。どれもブラウザだけで完結します。</p>
+<ul>
+<li><strong>画像を上げる:</strong>GitHubで <span class="k">images/fulls</span> などのフォルダを開き、<kbd>Add file</kbd> → <kbd>Upload files</kbd> で追加します。</li>
+<li><strong>HTMLを更新する:</strong>サイト原稿の作品リストに1行足し、今の index.html の全文と一緒にAIに渡して「作品リストのとおりに更新して」と頼みます。返ってきた全文を、GitHubの index.html の鉛筆アイコン(Edit)を押して貼り替え、<kbd>Commit changes</kbd> を押します。</li>
+<li><strong>自動で反映:</strong>コミットすると、Netlifyが1分ほどで公開し直します。</li>
+</ul>
+<p>独自ドメイン(例:<span class="k">akiyamada.com</span>)を使いたくなったら、Netlify の <kbd>Domain management</kbd> から追加できます。HTTPS 証明書は自動で付きます。</p>
+</div></li>
+</ol>
+</div></main>
+
+<section class="band" id="check" style="background:var(--wall)"><div class="wrap">
+<h2>公開前のチェック表</h2>
+<table class="stack">
+<thead><tr><th>項目</th><th>確認すること</th><th>うまくいかないとき</th></tr></thead>
+<tbody>
+<tr><td>クレジット</td><td>フッターに「Design: HTML5 UP」が残っている</td><td>AIに「クレジットを元の位置に戻して」と頼む</td></tr>
+<tr><td>画像</td><td>すべての作品が表示される</td><td>大文字・小文字を含めて、ファイル名とHTMLの記述を完全に一致させる</td></tr>
+<tr><td>重さ</td><td>スマホ回線でも数秒で開く</td><td>1MBを超える画像を縮小・圧縮する。サムネイルは別ファイルにする</td></tr>
+<tr><td>種類分け</td><td>イラスト・写真・3Dの絞り込みや見出しが正しく分かれている</td><td>作品リストの「種類」が正しいか確認し、AIに分類のし直しを頼む</td></tr>
+<tr><td>個人情報</td><td>写真の位置情報、本名、住所が出ていない</td><td>位置情報を消して書き出し直す。連絡先はSNSや専用のメールにする</td></tr>
+<tr><td>サンプルの残り</td><td>テンプレートの英語の説明文やダミーリンクが残っていない</td><td>「サンプル文が残っている箇所を一覧にして消して」と頼む</td></tr>
+<tr><td>表示の崩れ</td><td>スマホで見て、文字や画像がはみ出していない</td><td>スクリーンショットをAIに添付して、どこが崩れているかを伝える</td></tr>
+</tbody></table>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>参考:<a href="https://html5up.net/license">HTML5 UP ライセンス(CC BY 3.0)</a> / <a href="https://docs.netlify.com/manage/projects/add-new-project/">Netlify Docs – Add new project</a>。GitHubとNetlifyの画面は、2026年11月30日に練習用アカウントで撮影したものです(ユーザー名は置き換えています)。作品リストの名前や作品名は説明用の例です。</p>
+</div></footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.code button')) {
+    b.addEventListener('click', async () => {
+      const pre = b.parentElement.querySelector('pre');
+      try { await navigator.clipboard.writeText(pre.textContent); b.textContent = 'コピーしました'; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = '選択しました'; }
+      setTimeout(() => { b.textContent = 'コピー'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>
